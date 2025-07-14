@@ -108,11 +108,15 @@
 (add-to-list 'auto-mode-alist '("\\.t$" . transparency-mode))
 
 ;; Comment filling support for Transparency mode
+;; Comment filling support for Transparency mode
 (add-hook 'transparency-mode-hook
   '(lambda ()
      (set-fill-column 80)
      (setq case-fold-search nil)
      (setq indent-tabs-mode nil)
+     
+     ;; Override prog-mode's M-q binding to use fill-paragraph for comments
+     (local-set-key (kbd "M-q") 'fill-paragraph)
      
      ;; Set up comment syntax for both // and /* */ style comments
      (setq-local comment-start "// ")
