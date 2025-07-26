@@ -17,7 +17,7 @@ module.exports = grammar({
 
   rules: {
 
-    source_file: $ => repeat(choice($.class_scope_definition, $.pragma)),
+    source_file: $ => repeat(choice($.class_scope_definition, $.import_directive, $.pragma)),
     class_body: $ => seq("{", repeat($.class_scope_definition), "}"),
 
     scope: $ => prec(20, seq("{", repeat(choice($.function_scope_definition, $.executable_statement)), "}")),
@@ -485,8 +485,7 @@ module.exports = grammar({
       $.identifier, 
       alias("in", $.keyword), 
       $.expression, 
-      alias("do", $.keyword), 
-      $.controlled_statement
+      choice(seq(alias("do", $.keyword), $.controlled_statement), $.scope)
     ),
 
     while_statement: $ => seq(
@@ -531,6 +530,8 @@ module.exports = grammar({
     fork_statement: $ => seq(alias(choice("fork", "spawn"), $.keyword), $.expression, ";"),
 
     pragma: $ => seq("#", alias(choice("echo", "expect", "meta", "xml"), $.keyword), optional($.expression)),
+
+    import_directive: $ => seq(alias("import", $.keyword), $.identifier, ";"),
 
     executable_statement: $ => choice(
       $.simple_statement,

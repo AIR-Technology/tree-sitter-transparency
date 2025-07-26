@@ -13,6 +13,10 @@
           },
           {
             "type": "SYMBOL",
+            "name": "import_directive"
+          },
+          {
+            "type": "SYMBOL",
             "name": "pragma"
           }
         ]
@@ -3434,17 +3438,31 @@
           "name": "expression"
         },
         {
-          "type": "ALIAS",
-          "content": {
-            "type": "STRING",
-            "value": "do"
-          },
-          "named": true,
-          "value": "keyword"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "controlled_statement"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "STRING",
+                    "value": "do"
+                  },
+                  "named": true,
+                  "value": "keyword"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "controlled_statement"
+                }
+              ]
+            },
+            {
+              "type": "SYMBOL",
+              "name": "scope"
+            }
+          ]
         }
       ]
     },
@@ -3843,6 +3861,28 @@
               "type": "BLANK"
             }
           ]
+        }
+      ]
+    },
+    "import_directive": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "STRING",
+            "value": "import"
+          },
+          "named": true,
+          "value": "keyword"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "identifier"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
         }
       ]
     },

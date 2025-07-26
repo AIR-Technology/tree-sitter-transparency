@@ -838,6 +838,10 @@
         {
           "type": "keyword",
           "named": true
+        },
+        {
+          "type": "scope",
+          "named": true
         }
       ]
     }
@@ -1042,6 +1046,25 @@
         },
         {
           "type": "typespec",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_directive",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "keyword",
           "named": true
         }
       ]
@@ -1605,6 +1628,10 @@
       "types": [
         {
           "type": "class_scope_definition",
+          "named": true
+        },
+        {
+          "type": "import_directive",
           "named": true
         },
         {
