@@ -15,6 +15,12 @@ module.exports = grammar({
     $.comment
   ],
 
+  conflicts: $ => [
+    // `{ id : ... }` is ambiguous: scope with a labeled_statement (`id:`)
+    // vs initializer with a keyed init_member (`id : value`).  Resolved by GLR.
+    [$.expression, $.labeled_statement],
+  ],
+
   rules: {
 
     source_file: $ => repeat(choice($.class_scope_definition, $.import_directive, $.pragma)),
@@ -130,7 +136,7 @@ module.exports = grammar({
     ),
 
     ctorinit: $ => seq($.identifier, "(", optional(seq($.expression, repeat(seq(",", $.expression)))), ")"),
-    ctorinits: $ => seq(":", seq($.ctorinit, repeat(seq(",", $.ctorinit)))),
+    ctorinits: $ => seq(optional(":"), $.ctorinit, repeat(seq(",", $.ctorinit))),
 
     // this grammar allows quoted and scoped identifiers everywhere identifiers occur, for simplicity
     identifier: $ => choice(token(/«[^»\n]+»/), token(/([a-zA-Z_$][a-zA-Z0-9_$]*::)*[a-zA-Z_$][a-zA-Z0-9_$]*/)),
@@ -210,7 +216,7 @@ module.exports = grammar({
     ),
 
     element_type: $ => seq(
-      choice("vector", "deque", "pqueue", "wire", "set", "ordset", "list", "table", "idxmap", "in", "out"),
+      choice("vector", "deque", "pqueue", "wire", "set", "ordset", "list", "table", "idxmap", "sig", "in", "out"),
       $.typetuple
     ),
 
@@ -239,8 +245,11 @@ module.exports = grammar({
     ),
 
     initializer: $ => prec.left(11, seq(
-         optional($.bracket_expression), "{", optional(seq($.expression, repeat(seq(",", $.expression)))), "}"
+         optional($.bracket_expression), "{", optional(seq($.init_member, repeat(seq(",", $.init_member)))), "}"
     )),
+
+    // initializer entries may be bare expressions or keyed: "key": value / "key" = value
+    init_member: $ => seq($.expression, optional(seq(choice(":", "="), $.expression))),
 
     // Enhanced builtin list with Transparency-specific functions
     builtin: $ => token(choice(
@@ -291,6 +300,7 @@ module.exports = grammar({
       "@dataaddr",
       "@refcount",
       "@cap",
+      "@card",
       "@alignment",
       "@size",
       "@iosize",
@@ -357,7 +367,13 @@ module.exports = grammar({
       "$stdin"
     )),
 
-    builtin_expression: $ => prec(10, seq($.builtin, $.expression)),
+    builtin_expression: $ => choice(
+      // @id receiver: builtin applied to an expression
+      prec(10, seq($.builtin, $.expression)),
+      // @size<int>: builtin parameterized by a type tuple.  The call form
+      // @tensor_cast<T>(x) is then handled by call_expression (expr(args)).
+      prec(10, seq($.builtin, $.typetuple))
+    ),
 
     ternary_expression: $ => prec.left(
       seq($.expression, "?", $.expression, ":", $.expression)
@@ -391,10 +407,23 @@ module.exports = grammar({
     index_expression: $ => seq($.expression, "[", seq($.expression, repeat(seq(",", $.expression))), "]"),
     select_expression: $ => seq($.expression, ".", $.identifier),
     method_expression: $ => prec.left(12, seq($.expression, "->", optional($.typetuple), $.identifier, optional($.typetuple))),
-    this_expression: $ => seq("this", "->", $.identifier),
+    // bare `this`; `this->x` is then handled by method_expression
+    this_expression: $ => "this",
 
     input_expression: $ => prec.left(seq($.typetuple, $.io_literal, $.expression)),
     output_expression: $ => prec.right(seq($.expression, $.io_literal, $.expression)),
+
+    // leading stream operator with implicit (default) stream: <:: expr
+    prefix_output_expression: $ => prec.right(seq(
+      choice("<::", "<:::", ">::", "<:j:", ":j:>"), $.expression)),
+
+    // dataflow port reference in argument position:
+    //   trigger in $W5 , trigger out <bool> , out $W0
+    port_expression: $ => seq(
+      optional(alias("trigger", $.keyword)),
+      choice(alias("in", $.keyword), alias("out", $.keyword)),
+      choice($.typetuple, $.identifier)
+    ),
 
     expression: $ => choice(
       $.initializer,
@@ -414,6 +443,8 @@ module.exports = grammar({
       $.call_expression,
       $.input_expression,
       $.output_expression,
+      $.prefix_output_expression,
+      $.port_expression,
       $.choose_expression,
       $.identifier,
       $.literal,
@@ -563,7 +594,7 @@ module.exports = grammar({
       $.ioflag_literal
     ),
 
-    number_literal: $ => token(/[0-9][0-9A-Za-z._+-]*/),
+    number_literal: $ => token(/(\.[0-9]|[0-9])[0-9A-Za-z._+-]*/),
     string_literal: $ => token(/"([^"\\]|\\.)*"/),
     symbol_literal: $ => token(/`([^`\\]|\\.)*`/),
     codepoint_literal: $ => token(/('([^'\\]|\\.)*')|\\u[0-9a-fA-F]+/),
